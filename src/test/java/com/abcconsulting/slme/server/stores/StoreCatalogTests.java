@@ -27,6 +27,8 @@ class StoreCatalogTests {
 		assertEquals("wholefoods", match("wholefoods run"));
 		assertEquals("freshmarket", match("The Fresh Market"));
 		assertEquals("freshmarket", match("Fresh Market Sat"));
+		assertEquals("sprouts", match("Sprouts"));
+		assertEquals("sprouts", match("Sprouts Farmers Market"));
 	}
 
 	@Test
@@ -48,6 +50,6 @@ class StoreCatalogTests {
 	@Test
 	void findsStoresByKey() {
 		assertEquals("Home Depot", catalog.find("homedepot").orElseThrow().name());
-		assertEquals(9, catalog.all().size());
+		assertEquals(10, catalog.all().size());
 	}
 }
