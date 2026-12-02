@@ -180,6 +180,9 @@ Products the user buys again and again, apart from lists and stores, grouped by 
 ## Deploying (QNAP NAS)
 
 Production runs in Docker on a QNAP NAS behind Caddy (Let's Encrypt), at the `HLIST_DOMAIN` in the NAS's `.env`.
+Caddy isn't part of this repository: the NAS serves more than one domain, so one shared Caddy lives in the private
+`../nas-caddy` repository (`/share/Container/caddy` on the NAS; a block per domain in `conf/Caddyfile`, deployed
+with its `deploy.sh`). HList's server joins its Docker network `proxy` with the alias `hlist`.
 `deploy/qnap/README.md` has the one-time setup. To release, run `/deploy` (`.claude/skills/deploy/`), or
 `sh deploy/qnap/release.sh` yourself (`--check` only checks the repositories and the NAS). The NAS's ssh login is
 in `deploy/qnap/release.env` (`HLIST_NAS=...`, git-ignored) or the `HLIST_NAS` variable. The script does these
@@ -192,6 +195,6 @@ steps:
    - Copy `server.mv.db` from the `server-data` Docker volume into `/share/Container/hlist/backups/` with a
      timestamp.
    - Copy the image to `/share/Container/hlist/`.
-   - Run `docker load < hlist-image.tar.gz && docker compose up -d`. Container Station's `docker` isn't on the
+   - Run `docker load < hlist-image.tar.gz && docker compose up -d --remove-orphans`. Container Station's `docker` isn't on the
      SSH `PATH`; it's in `/share/CACHEDEV1_DATA/.qpkg/container-station/bin`.
 4. Check the server log for "Started ServerApplication", then check that `GET /api/version` shows the new commits.

@@ -41,6 +41,9 @@ remote true || fail "can't reach $nas over ssh (see the message above)"
 domain="$(remote 'sed -n "s/^HLIST_DOMAIN=//p" .env' | tr -d '\r')"
 [ -n "$domain" ] || fail "HLIST_DOMAIN isn't set in $nas_dir/.env"
 echo "$nas reachable; serves https://$domain"
+# HTTPS comes from the NAS's shared Caddy, reached over this network.
+remote 'docker network inspect proxy >/dev/null 2>&1' ||
+  fail "the NAS has no \"proxy\" network: set up the shared Caddy first (deploy/qnap/README.md)"
 if [ "${1:-}" = "--check" ]; then echo "Checks passed; nothing deployed."; exit 0; fi
 
 step "Starting Docker"
@@ -67,7 +70,8 @@ step "Copying the image and compose.yml"
 scp -q -o BatchMode=yes "$repo_root/deploy/qnap/hlist-image.tar.gz" "$repo_root/deploy/qnap/compose.yml" "$nas:$nas_dir/"
 
 step "Restarting"
-remote 'docker load < hlist-image.tar.gz && docker compose up -d'
+# --remove-orphans: services dropped from compose.yml (once, its own Caddy) would otherwise keep running.
+remote 'docker load < hlist-image.tar.gz && docker compose up -d --remove-orphans'
 
 step "Waiting for the new version"
 expected="\"serverCommit\":\"$server_commit\",\"clientCommit\":\"$client_commit\""
