@@ -4,8 +4,12 @@ This runs HList on a QNAP TS-251+ (Intel, `linux/amd64`) behind [Caddy](https://
 which gets a free Let's Encrypt certificate for your myQNAPcloud name and renews it automatically.
 
 ```
-Internet ──► router :80/:443 ──► NAS :8880/:8443 ──► Caddy ──► HList server (not exposed)
+Internet ──► router :80/:443 ──► NAS :8880/:8443 ──► Caddy ──┬─► HList server (not exposed)
+                                                             └─► other sites on the NAS
 ```
+
+Caddy runs on its own, not in HList's compose file, so one NAS can serve several domains: only one program
+can own the router's ports 80 and 443. HList's server joins Caddy's Docker network `proxy` as `hlist`.
 
 ## What you need
 
@@ -14,6 +18,8 @@ Internet ──► router :80/:443 ──► NAS :8880/:8443 ──► Caddy ─
 - Your myQNAPcloud name (e.g. `<your-name>.myqnapcloud.com`) pointing at your home IP. myQNAPcloud
   keeps it up to date.
 - Docker Desktop on the Mac, with `server/` and `hlist-client/` checked out side by side.
+- Caddy on the NAS, set up once (step 5). If the NAS already runs a shared Caddy on a `proxy` network, skip
+  that step and add HList's block to its Caddyfile.
 
 ## 1. Build the image on the Mac
 
@@ -67,19 +73,64 @@ Management*), or the rule can't take effect.
 
 Give the NAS a fixed local IP (a DHCP reservation in the router) so the rules keep working.
 
-## 5. Start it
+## 5. Set up Caddy (once per NAS)
+
+Caddy gets its own folder next to `hlist`. On the NAS:
+
+```sh
+docker network create proxy
+mkdir -p /share/Container/caddy/conf
+cd /share/Container/caddy
+```
+
+`compose.yml` there:
+
+```yaml
+name: caddy
+services:
+  caddy:
+    image: caddy:2
+    restart: unless-stopped
+    ports:                     # QTS itself uses 80/443/8080
+      - "8880:80"
+      - "8443:443"
+    volumes:
+      - ./conf:/etc/caddy:ro   # the folder, so a replaced Caddyfile is seen
+      - caddy-data:/data       # certificates: keep this volume
+      - caddy-config:/config
+    networks: [proxy]
+volumes:
+  caddy-data:
+  caddy-config:
+networks:
+  proxy:
+    external: true
+```
+
+`conf/Caddyfile`, with your domain; add a block like it for each other site on the NAS:
+
+```
+your-name.myqnapcloud.com {
+	reverse_proxy hlist:8080
+}
+```
+
+Then `docker compose up -d`. After changing the Caddyfile, apply it without a restart:
+`docker compose exec caddy caddy reload --config /etc/caddy/Caddyfile`.
+
+## 6. Start HList
 
 ```sh
 cd /share/Container/hlist
 docker load < hlist-image.tar.gz
 docker compose up -d
-docker compose logs -f caddy     # watch for "certificate obtained successfully", then Ctrl+C
+docker compose -f ../caddy/compose.yml logs -f caddy   # watch for "certificate obtained successfully", then Ctrl+C
 ```
 
 Open `https://<your-name>.myqnapcloud.com/`. Phones and tablets get the iOS app, desktops the classic
 pages. Create the first account with the invite code.
 
-Both containers restart automatically after a NAS reboot. They also appear in Container Station, where
+The containers restart automatically after a NAS reboot. They also appear in Container Station, where
 you can see their status and logs.
 
 ## Updating to a new version
@@ -90,8 +141,14 @@ the NAS:
 ```sh
 cd /share/Container/hlist
 docker load < hlist-image.tar.gz
-docker compose up -d
+docker compose up -d --remove-orphans
 ```
+
+`--remove-orphans` matters once: before Caddy was shared, this compose file ran its own (`hlist-caddy-1`),
+and that container keeps holding ports 8880/8443 until it's removed. Set up the shared Caddy (step 5) first,
+and copy the old certificates into it so it doesn't request new ones:
+`docker run --rm -v hlist_caddy-data:/from -v caddy_caddy-data:/to alpine cp -a /from/. /to/`
+(run `docker compose create` in the Caddy folder before, so its volume exists).
 
 Your data and certificates are kept in Docker volumes, so they survive updates.
 
@@ -109,10 +166,12 @@ docker compose start server
 ## Troubleshooting
 
 - **No certificate / Caddy logs show "timeout during connect":** Let's Encrypt couldn't reach port 80.
-  Check the router rule for 80 → 8880 and that `HLIST_DOMAIN` resolves to your current home IP
+  Check the router rule for 80 → 8880 and that the domain resolves to your current home IP
   (`nslookup <your-name>.myqnapcloud.com`). Don't restart over and over: Let's Encrypt limits failed
   attempts, and Caddy already retries on its own.
 - **It works from outside but not on home Wi-Fi:** some routers don't route traffic for their own
   public IP back inside ("NAT loopback"). Try from mobile data, or use the NAS's local address at home.
-- **A port is already in use:** change `HTTP_PORT` / `HTTPS_PORT` in `.env`, update the router
-  rules to match, and run `docker compose up -d` again.
+- **502 Bad Gateway:** Caddy can't reach the server. Check that it's running and is on the `proxy`
+  network as `hlist`: `docker network inspect proxy`.
+- **A port is already in use:** often the old `hlist-caddy-1` (see Updating). Otherwise change the ports in
+  Caddy's `compose.yml`, update the router rules to match, and run `docker compose up -d` there.
