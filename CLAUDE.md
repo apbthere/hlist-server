@@ -43,7 +43,7 @@ first. CI (`.github/workflows/ci.yml`) runs `./mvnw verify` on Java 25.
   items, catalog); delivered after commit by `@TransactionalEventListener(fallbackExecution = true)`. The
   `X-HList-Client` request header becomes the event's origin, so a device ignores its own changes.
 - `stores/`: recognises stores in list names (Publix, Costco, Aldi, Walmart, Target, Home Depot, Lowe's, Whole Foods,
-  The Fresh Market) and fetches
+  The Fresh Market, Sprouts) and fetches
   and caches their icons (`/api/store-icons/{key}`). A store can have more than one website (`Store.otherDomains`:
   costcobusinessdelivery.com is Costco); "Add to HList" picks the list by them.
 - `photos/`: item photos (see below).

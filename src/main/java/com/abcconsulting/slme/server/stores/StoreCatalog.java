@@ -22,7 +22,8 @@ public class StoreCatalog {
             store("homedepot", "Home Depot", "https://www.homedepot.com", "home depot", "homedepot"),
             store("lowes", "Lowe's", "https://www.lowes.com", "lowes"),
             store("wholefoods", "Whole Foods", "https://www.wholefoodsmarket.com", "whole foods", "wholefoods"),
-            store("freshmarket", "The Fresh Market", "https://www.thefreshmarket.com", "fresh market", "freshmarket"));
+            store("freshmarket", "The Fresh Market", "https://www.thefreshmarket.com", "fresh market", "freshmarket"),
+            store("sprouts", "Sprouts", "https://www.sprouts.com", "sprouts"));
 
     public List<Store> all() {
         return STORES;
