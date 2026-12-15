@@ -19,9 +19,9 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
-      - uses: actions/setup-java@v4
+      - uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: "25"
@@ -32,7 +32,7 @@ jobs:
 
       - name: Upload test reports
         if: failure()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: surefire-reports
           path: target/surefire-reports/
@@ -45,19 +45,19 @@ jobs:
     timeout-minutes: 30
     steps:
       # The Dockerfile expects the mobile client next to the server, passed as the "client" build context.
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           path: server
 
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           repository: apbthere/hlist-client
           path: hlist-client
 
-      - uses: docker/setup-buildx-action@v3
+      - uses: docker/setup-buildx-action@v4
 
       - name: Build image for the NAS (linux/amd64)
-        uses: docker/build-push-action@v6
+        uses: docker/build-push-action@v7
         with:
           context: server
           build-contexts: client=hlist-client
